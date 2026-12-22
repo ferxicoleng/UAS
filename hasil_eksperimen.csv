@@ -1,0 +1,5 @@
+scenario,status,execution_time_ms,nodes_discovered,nodes_expanded,max_stack_size,solution_length,peak_memory_kb
+Goal State,Berhasil,0.011266666357793534,1,1,1,0,1.5
+Satu Langkah,Berhasil,0.01539999963521647,4,2,3,1,1.8671875
+Dua Langkah,Berhasil,330.7196666670886,170323,135586,42912,49284,34735.98828125
+Konfigurasi Menantang,Berhasil,124.70599999990857,84091,51120,32973,46200,17358.41796875

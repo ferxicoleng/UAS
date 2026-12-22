@@ -1,7 +1,12 @@
 
 # dfs.py
 
-from puzzle import GOAL_STATE, get_neighbors, is_solvable
+from puzzle import (
+    GOAL_STATE,
+    get_neighbors,
+    is_solvable,
+    is_valid_state
+)
 
 
 def reconstruct_path(parent, goal_state):
@@ -29,13 +34,29 @@ def dfs(initial_state, goal_state=GOAL_STATE):
 
     Mengembalikan:
     - path             : urutan state solusi
-    - nodes_visited    : jumlah state yang diproses
-    - max_stack_size   : ukuran maksimum stack
+    - nodes_discovered : jumlah state yang ditemukan
+    - nodes_expanded   : jumlah state yang diproses
+    - max_stack_size   : ukuran maksimum Stack
     """
+
+    # Memastikan input dapat diubah menjadi tuple
+    try:
+        initial_state = tuple(initial_state)
+        goal_state = tuple(goal_state)
+    except TypeError:
+        raise ValueError("State harus berupa list atau tuple!")
+
+    # Memeriksa validitas konfigurasi awal
+    if not is_valid_state(initial_state):
+        raise ValueError("Initial state tidak valid!")
+
+    # Memeriksa validitas konfigurasi tujuan
+    if not is_valid_state(goal_state):
+        raise ValueError("Goal state tidak valid!")
 
     # Memeriksa apakah puzzle memiliki solusi
     if not is_solvable(initial_state, goal_state):
-        return None, 0, 0
+        return None, 0, 0, 0
 
     # Inisialisasi Stack
     stack = [initial_state]
@@ -47,7 +68,7 @@ def dfs(initial_state, goal_state=GOAL_STATE):
     parent = {initial_state: None}
 
     # Statistik pencarian
-    nodes_visited = 0
+    nodes_expanded = 0
     max_stack_size = 1
 
     # Proses pencarian selama Stack tidak kosong
@@ -56,15 +77,20 @@ def dfs(initial_state, goal_state=GOAL_STATE):
         # Mengambil state paling atas (LIFO)
         current_state = stack.pop()
 
-        # Menghitung state yang diproses
-        nodes_visited += 1
+        # Menghitung state yang sedang diproses
+        nodes_expanded += 1
 
         # Memeriksa apakah goal sudah ditemukan
         if current_state == goal_state:
 
             path = reconstruct_path(parent, goal_state)
 
-            return path, nodes_visited, max_stack_size
+            return (
+                path,
+                len(visited),
+                nodes_expanded,
+                max_stack_size
+            )
 
         # Menghasilkan seluruh kemungkinan perpindahan
         neighbors = get_neighbors(current_state)
@@ -87,4 +113,9 @@ def dfs(initial_state, goal_state=GOAL_STATE):
         max_stack_size = max(max_stack_size, len(stack))
 
     # Jika Stack kosong dan goal tidak ditemukan
-    return None, nodes_visited, max_stack_size
+    return (
+        None,
+        len(visited),
+        nodes_expanded,
+        max_stack_size
+    )

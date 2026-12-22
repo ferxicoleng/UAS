@@ -8,6 +8,13 @@ GOAL_STATE = (
     7, 8, 0
 )
 
+# Urutan default perpindahan kotak kosong
+DEFAULT_DIRECTIONS = [
+    (-1, 0),  # Atas
+    (1, 0),   # Bawah
+    (0, -1),  # Kiri
+    (0, 1)    # Kanan
+]
 
 def is_valid_state(state):
     """
@@ -39,14 +46,23 @@ def print_board(state):
         print()
 
 
-def get_neighbors(state):
+
+def get_neighbors(state, directions=None):
     """
     Menghasilkan semua state baru yang dapat dicapai
     melalui satu perpindahan ubin yang valid.
+
+    Parameter:
+    - state: konfigurasi papan saat ini.
+    - directions: urutan arah perpindahan kotak kosong.
+      Jika tidak diberikan, menggunakan urutan default.
     """
 
     if not is_valid_state(state):
         raise ValueError("State tidak valid!")
+
+    if directions is None:
+        directions = DEFAULT_DIRECTIONS
 
     neighbors = []
 
@@ -56,14 +72,6 @@ def get_neighbors(state):
     # Mengubah indeks menjadi koordinat baris dan kolom
     row = blank_index // 3
     col = blank_index % 3
-
-    # Kemungkinan arah perpindahan kotak kosong
-    directions = [
-        (-1, 0),  # Atas
-        (1, 0),   # Bawah
-        (0, -1),  # Kiri
-        (0, 1)    # Kanan
-    ]
 
     for dr, dc in directions:
 
@@ -84,10 +92,10 @@ def get_neighbors(state):
                 new_state[blank_index]
             )
 
-            # Mengubah kembali menjadi tuple
             neighbors.append(tuple(new_state))
 
     return neighbors
+
 
 
 def count_inversions(state):

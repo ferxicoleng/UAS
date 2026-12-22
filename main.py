@@ -25,7 +25,7 @@ print_board(GOAL_STATE)
 
 
 # Menjalankan DFS
-path, nodes_visited, max_stack_size = dfs(initial_state)
+path, nodes_discovered, nodes_expanded, max_stack_size = dfs(initial_state)
 
 
 if path is not None:
@@ -33,18 +33,31 @@ if path is not None:
     print("\nSOLUSI DITEMUKAN!")
 
     print("Jumlah langkah:", len(path) - 1)
-    print("State diproses:", nodes_visited)
+    print("State ditemukan:", nodes_discovered)
+    print("State diproses:", nodes_expanded)
     print("Ukuran maksimum Stack:", max_stack_size)
 
     print("\nURUTAN PENYELESAIAN:")
 
-    for step, state in enumerate(path):
+    # Tampilkan maksimal 10 langkah pertama
+    print("\nURUTAN PENYELESAIAN:")
+
+    for step, state in enumerate(path[:10]):
 
         print(f"\nLangkah {step}:")
         print_board(state)
+
+    # Tampilkan konfigurasi tujuan
+    if len(path) > 10:
+        print("\n... langkah lainnya tidak ditampilkan ...")
+
+        print(f"\nLangkah terakhir ({len(path) - 1}):")
+        print_board(path[-1])
 
 else:
 
     print("\nSOLUSI TIDAK DITEMUKAN.")
 
-    print("State diproses:", nodes_visited)
+    print("State ditemukan:", nodes_discovered)
+    print("State diproses:", nodes_expanded)
+    print("Ukuran maksimum Stack:", max_stack_size)
