@@ -28,7 +28,7 @@ def reconstruct_path(parent, goal_state):
     return path
 
 
-def dfs(initial_state, goal_state=GOAL_STATE):
+def dfs(initial_state, goal_state=GOAL_STATE, directions=None):
     """
     Menyelesaikan 8-Puzzle menggunakan Iterative DFS.
 
@@ -93,7 +93,7 @@ def dfs(initial_state, goal_state=GOAL_STATE):
             )
 
         # Menghasilkan seluruh kemungkinan perpindahan
-        neighbors = get_neighbors(current_state)
+        neighbors = get_neighbors(current_state, directions)
 
         for neighbor in neighbors:
 
