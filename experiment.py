@@ -8,7 +8,10 @@ from dfs import dfs
 from puzzle import GOAL_STATE
 
 
-# Konfigurasi pengujian
+# ==================================================
+# 1. KONFIGURASI PENGUJIAN
+# ==================================================
+
 TEST_CASES = [
     {
         "name": "Goal State",
@@ -41,7 +44,6 @@ TEST_CASES = [
 ]
 
 
-# Urutan A: Atas, Bawah, Kiri, Kanan
 ORDER_A = [
     (-1, 0),
     (1, 0),
@@ -49,7 +51,6 @@ ORDER_A = [
     (0, 1)
 ]
 
-# Urutan B: Kanan, Kiri, Bawah, Atas
 ORDER_B = [
     (0, 1),
     (0, -1),
@@ -64,66 +65,98 @@ NEIGHBOR_ORDERS = [
 ]
 
 
-# Jumlah pengulangan pengukuran waktu
 REPETITIONS = 10
+MEMORY_REPETITIONS = 3
+TARGET_BATCH_SECONDS = 0.05
 
 
-def run_single_experiment(case, order_name, directions):
+# ==================================================
+# 2. MENENTUKAN UKURAN BATCH
+# ==================================================
 
-    initial_state = case["initial_state"]
+def calibrate_batch_size(initial_state, directions):
+    batch_size = 1
 
-    # Warm-up: menjalankan sekali sebelum pengukuran
-    dfs(initial_state, directions=directions)
-
-    execution_times = []
-
-    # Pengukuran waktu
-    for _ in range(REPETITIONS):
-
+    while True:
         start_time = time.perf_counter()
 
-        path, discovered, expanded, max_stack = dfs(
-            initial_state,
-            directions=directions
-        )
+        for _ in range(batch_size):
+            dfs(initial_state, directions=directions)
 
-        end_time = time.perf_counter()
+        elapsed_time = time.perf_counter() - start_time
 
-        execution_times.append(end_time - start_time)
+        if elapsed_time >= TARGET_BATCH_SECONDS:
+            return batch_size
 
-    average_time = statistics.mean(execution_times)
-    median_time = statistics.median(execution_times)
+        batch_size *= 2
 
-    # Pengukuran memori secara terpisah
-    tracemalloc.start()
 
+# ==================================================
+# 3. MENGUKUR WAKTU EKSEKUSI
+# ==================================================
+
+def measure_execution_time(initial_state, directions, batch_size):
+    start_time = time.perf_counter()
+
+    for _ in range(batch_size):
+        result = dfs(initial_state, directions=directions)
+
+    end_time = time.perf_counter()
+
+    elapsed_time = end_time - start_time
+
+    # Waktu rata-rata satu kali eksekusi DFS
+    average_time = elapsed_time / batch_size
+
+    return average_time, result
+
+
+# ==================================================
+# 4. MENGUKUR PENGGUNAAN MEMORI
+# ==================================================
+
+def measure_memory(initial_state, directions):
+    memory_results = []
+
+    for _ in range(MEMORY_REPETITIONS):
+        tracemalloc.start()
+
+        try:
+            dfs(initial_state, directions=directions)
+
+            current_memory, peak_memory = (
+                tracemalloc.get_traced_memory()
+            )
+
+            memory_results.append(peak_memory)
+
+        finally:
+            tracemalloc.stop()
+
+    return statistics.median(memory_results) / 1024
+
+
+# ==================================================
+# 5. MENYIAPKAN SATU EKSPERIMEN
+# ==================================================
+
+def prepare_experiment(initial_state, directions):
+
+    # Warm-up
     dfs(initial_state, directions=directions)
 
-    current_memory, peak_memory = tracemalloc.get_traced_memory()
+    # Menentukan jumlah DFS dalam satu batch
+    batch_size = calibrate_batch_size(
+        initial_state,
+        directions
+    )
 
-    tracemalloc.stop()
+    return batch_size
 
-    # Menghitung panjang solusi
-    if path is not None:
-        solution_length = len(path) - 1
-        status = "Berhasil"
-    else:
-        solution_length = None
-        status = "Tidak ditemukan"
 
-    return {
-        "scenario": case["name"],
-        "neighbor_order": order_name,
-        "status": status,
-        "execution_time_avg_ms": average_time * 1000,
-        "execution_time_median_ms": median_time * 1000,
-        "nodes_discovered": discovered,
-        "nodes_expanded": expanded,
-        "max_stack_size": max_stack,
-        "solution_length": solution_length,
-        "peak_memory_kb": peak_memory / 1024
-    }
-
+# ==================================================
+# 6. MENJALANKAN EKSPERIMEN
+# ==================================================
 
 def run_experiment():
 
@@ -135,38 +168,113 @@ def run_experiment():
 
     for case in TEST_CASES:
 
+        initial_state = case["initial_state"]
+
         print(f"\nSKENARIO: {case['name']}")
 
-        for order_name, directions in NEIGHBOR_ORDERS:
+        # Menyiapkan masing-masing urutan
+        batch_sizes = {}
 
-            result = run_single_experiment(
-                case,
-                order_name,
+        for order_name, directions in NEIGHBOR_ORDERS:
+            batch_sizes[order_name] = prepare_experiment(
+                initial_state,
                 directions
             )
 
-            results.append(result)
+        # Menampung hasil waktu setiap urutan
+        timing_results = {
+            "Urutan A": [],
+            "Urutan B": []
+        }
+
+        last_results = {}
+
+        # Pengukuran waktu secara bergantian
+        for repetition in range(REPETITIONS):
+
+            if repetition % 2 == 0:
+                current_orders = NEIGHBOR_ORDERS
+            else:
+                current_orders = list(reversed(NEIGHBOR_ORDERS))
+
+            for order_name, directions in current_orders:
+
+                elapsed, result = measure_execution_time(
+                    initial_state,
+                    directions,
+                    batch_sizes[order_name]
+                )
+
+                timing_results[order_name].append(elapsed)
+                last_results[order_name] = result
+
+        # Mengolah hasil setiap urutan
+        for order_name, directions in NEIGHBOR_ORDERS:
+
+            execution_times = timing_results[order_name]
+
+            average_time = statistics.mean(execution_times)
+            median_time = statistics.median(execution_times)
+
+            path, discovered, expanded, max_stack = (
+                last_results[order_name]
+            )
+
+            # Pengukuran memori dilakukan terpisah
+            peak_memory = measure_memory(
+                initial_state,
+                directions
+            )
+
+            if path is not None:
+                solution_length = len(path) - 1
+                status = "Berhasil"
+            else:
+                solution_length = None
+                status = "Tidak ditemukan"
+
+            result_data = {
+                "scenario": case["name"],
+                "neighbor_order": order_name,
+                "status": status,
+                "execution_time_avg_ms": average_time * 1000,
+                "execution_time_median_ms": median_time * 1000,
+                "nodes_discovered": discovered,
+                "nodes_expanded": expanded,
+                "max_stack_size": max_stack,
+                "solution_length": solution_length,
+                "peak_memory_kb": peak_memory,
+                "batch_size": batch_sizes[order_name],
+                "repetitions": REPETITIONS
+            }
+
+            results.append(result_data)
 
             print(f"\n  {order_name}")
-            print("  Status              :", result["status"])
+            print("  Status              :", status)
             print(
                 "  Rata-rata waktu     :",
-                f"{result['execution_time_avg_ms']:.4f} ms"
+                f"{average_time * 1000:.4f} ms"
             )
             print(
                 "  Median waktu        :",
-                f"{result['execution_time_median_ms']:.4f} ms"
+                f"{median_time * 1000:.4f} ms"
             )
-            print("  State ditemukan     :", result["nodes_discovered"])
-            print("  State diproses      :", result["nodes_expanded"])
-            print("  Maksimum Stack      :", result["max_stack_size"])
-            print("  Panjang solusi      :", result["solution_length"])
+            print("  Jumlah pengulangan  :", REPETITIONS)
+            print("  DFS per batch       :", batch_sizes[order_name])
+            print("  State ditemukan     :", discovered)
+            print("  State diproses      :", expanded)
+            print("  Maksimum Stack      :", max_stack)
+            print("  Panjang solusi      :", solution_length)
             print(
                 "  Peak memory         :",
-                f"{result['peak_memory_kb']:.2f} KB"
+                f"{peak_memory:.2f} KB"
             )
 
-    # Menyimpan hasil ke CSV
+    # ==================================================
+    # 7. MENYIMPAN HASIL KE CSV
+    # ==================================================
+
     filename = "hasil_perbandingan_urutan.csv"
 
     fieldnames = [
@@ -179,7 +287,9 @@ def run_experiment():
         "nodes_expanded",
         "max_stack_size",
         "solution_length",
-        "peak_memory_kb"
+        "peak_memory_kb",
+        "batch_size",
+        "repetitions"
     ]
 
     with open(filename, "w", newline="", encoding="utf-8") as file:

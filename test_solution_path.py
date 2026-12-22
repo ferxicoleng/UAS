@@ -87,6 +87,54 @@ def test_solution_path(scenario, initial_state, order_name, directions):
     ), f"{scenario} - {order_name}: jalur tidak valid"
 
 
+ONE_STEP_STATE = (
+    1, 2, 3,
+    4, 5, 6,
+    7, 0, 8
+)
+
+TWO_STEP_STATE = (
+    1, 2, 3,
+    4, 0, 6,
+    7, 5, 8
+)
+
+
+@pytest.mark.parametrize(
+    "path, initial_state",
+    [
+        (None, ONE_STEP_STATE),
+        ([], ONE_STEP_STATE),
+        ([GOAL_STATE], ONE_STEP_STATE),
+        ([ONE_STEP_STATE], ONE_STEP_STATE),
+        ([TWO_STEP_STATE, GOAL_STATE], TWO_STEP_STATE),
+        (
+            [
+                ONE_STEP_STATE,
+                GOAL_STATE,
+                ONE_STEP_STATE,
+                GOAL_STATE
+            ],
+            ONE_STEP_STATE
+        )
+    ],
+    ids=[
+        "path-none",
+        "path-empty",
+        "wrong-start",
+        "wrong-end",
+        "illegal-move",
+        "repeated-state"
+    ]
+)
+def test_validate_path_rejects_invalid_paths(path, initial_state):
+    assert not validate_path(
+        path,
+        initial_state,
+        GOAL_STATE
+    )
+
+
 def test_unsolvable_puzzle():
     initial_state = (
         1, 2, 3,
